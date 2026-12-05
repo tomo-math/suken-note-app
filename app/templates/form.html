@@ -34,15 +34,60 @@
   <input type="file" id="pdf" name="pdf" accept="application/pdf,.pdf" required>
   <p class="hint">{{ max_pdf_mb }}MBまで。</p>
 
+  <fieldset>
+    <legend>TeXソース（任意）</legend>
+    <p class="hint">修正版を出すときなどのために、TeXのソースを非公開で保存します（公開はされません）。次のどれかの方法で選んでください。</p>
+    <label for="source">ZIPファイル、またはファイルを複数選ぶ</label>
+    <input type="file" id="source" name="source" multiple>
+    <p class="hint">例: main.tex と mystyle.sty と画像をまとめて選ぶ／フォルダをZIPにしたもの</p>
+    <div id="source-dir-box" hidden>
+      <label for="source_dir">フォルダごと選ぶ（サブフォルダもそのまま保存）</label>
+      <input type="file" id="source_dir" webkitdirectory multiple>
+    </div>
+    <p class="hint">.aux や .log などの不要なファイルは自動で除かれます。合計30MB・300ファイルまで。</p>
+  </fieldset>
+
   <button type="submit" class="button">投稿する</button>
 </form>
 
 <script>
-  // 送信ボタンの連打を防ぐ
-  document.querySelector("form[action='/submit']").addEventListener("submit", function (e) {
-    var b = e.target.querySelector("button[type=submit]");
-    b.disabled = true;
-    b.textContent = "送信中…";
-  });
+  (function () {
+    var form = document.querySelector("form[action='/submit']");
+    var dir = document.getElementById("source_dir");
+
+    // フォルダ選択に対応しているブラウザ（主にPC）だけ表示する
+    if ("webkitdirectory" in dir) {
+      document.getElementById("source-dir-box").hidden = false;
+    }
+
+    form.addEventListener("submit", function (e) {
+      var button = form.querySelector("button[type=submit]");
+      button.disabled = true;
+      button.textContent = "送信中…";
+
+      if (!dir.files || dir.files.length === 0) return;  // 通常の送信
+
+      // フォルダを選んだときは、フォルダ内の相対パスを付けて送る
+      e.preventDefault();
+      var data = new FormData(form);
+      for (var i = 0; i < dir.files.length; i++) {
+        var f = dir.files[i];
+        data.append("source", f, f.webkitRelativePath || f.name);
+      }
+      fetch(form.action, { method: "POST", body: data, credentials: "same-origin" })
+        .then(function (res) {
+          // 結果のページ（完了ページやエラー表示）をそのまま表示する
+          return res.text().then(function (html) {
+            if (res.redirected) history.replaceState(null, "", res.url);
+            document.open(); document.write(html); document.close();
+          });
+        })
+        .catch(function () {
+          alert("送信に失敗しました。通信状況を確認して、もう一度お試しください。");
+          button.disabled = false;
+          button.textContent = "投稿する";
+        });
+    });
+  })();
 </script>
 {% endblock %}

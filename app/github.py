@@ -85,26 +85,34 @@ class GitHubApp:
         self._tags_cached_at = time.time()
         return self._tags_cache
 
-    def create_submission(self, article_id: str, meta_json: str, pdf_bytes: bytes,
+    def create_submission(self, article_id: str, files: dict[str, bytes],
                           pr_title: str, pr_body: str) -> str:
-        """投稿用ブランチにPDFとmeta.jsonを置き、プルリクエストを作る。PRのURLを返す"""
+        """投稿用ブランチを作り、files（drafts/<記事ID>/ からの相対パス → 中身）を
+        1つのコミットにまとめて置き、プルリクエストを作る。PRのURLを返す"""
         branch = f"post/{article_id}"
         folder = f"drafts/{article_id}"
 
         main = self._request("GET", "/git/ref/heads/main", "main ブランチの取得")
-        self._request("POST", "/git/refs", "投稿用ブランチの作成",
-                      json={"ref": f"refs/heads/{branch}", "sha": main["object"]["sha"]})
+        main_sha = main["object"]["sha"]
+        base_tree = self._request("GET", f"/git/commits/{main_sha}", "main のコミットの取得")["tree"]["sha"]
 
-        self._request("PUT", f"/contents/{folder}/article.pdf", "PDFのアップロード", json={
-            "message": f"{article_id}: PDFを追加",
-            "content": base64.b64encode(pdf_bytes).decode("ascii"),
-            "branch": branch,
+        tree = []
+        for path, data in files.items():
+            blob = self._request("POST", "/git/blobs", f"{path} のアップロード", json={
+                "content": base64.b64encode(data).decode("ascii"),
+                "encoding": "base64",
+            })
+            tree.append({"path": f"{folder}/{path}", "mode": "100644", "type": "blob", "sha": blob["sha"]})
+
+        new_tree = self._request("POST", "/git/trees", "ファイル一覧の作成",
+                                 json={"base_tree": base_tree, "tree": tree})
+        commit = self._request("POST", "/git/commits", "コミットの作成", json={
+            "message": f"投稿: {article_id}",
+            "tree": new_tree["sha"],
+            "parents": [main_sha],
         })
-        self._request("PUT", f"/contents/{folder}/meta.json", "meta.json の作成", json={
-            "message": f"{article_id}: meta.json を追加",
-            "content": base64.b64encode(meta_json.encode("utf-8")).decode("ascii"),
-            "branch": branch,
-        })
+        self._request("POST", "/git/refs", "投稿用ブランチの作成",
+                      json={"ref": f"refs/heads/{branch}", "sha": commit["sha"]})
 
         pr = self._request("POST", "/pulls", "プルリクエストの作成", json={
             "title": pr_title,

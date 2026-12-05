@@ -9,7 +9,7 @@
 ```
 部員 ──(Discordでログイン)──▶ 投稿アプリ
                                 │ 投稿を許可するロールを確認
-                                │ PDFと情報を受け取る
+                                │ PDF・情報・TeXソース（任意）を受け取る
                                 ▼
             tus1mathclub/articles-drafts（非公開）にプルリクエストを作成
                                 │ 投稿チェック（GitHub Actions）
@@ -19,7 +19,8 @@
 ```
 
 - ログイン: Discord OAuth2（scope: `identify`, `guilds.members.read`）。数研サーバーで、`.env` の `DISCORD_MEMBER_ROLE_IDS` に指定したロールのどれかを持つ人だけが投稿できます。Discord に bot を入れる必要はありません。
-- GitHub への書き込み: GitHub App のインストールトークンを使い、投稿ごとに `post/<記事ID>` ブランチとプルリクエストを作ります。
+- GitHub への書き込み: GitHub App のインストールトークンを使い、投稿ごとに `post/<記事ID>` ブランチを作って、PDF・`meta.json`・TeXソースを1つのコミットにまとめ、プルリクエストを作ります（Git Data API）。
+- TeXソース: ZIP・複数ファイル・フォルダ選択のどれでも受け付け、`drafts/<記事ID>/source/` に構成を保ったまま保存します。`.aux` などの生成ファイルは自動で除き、危ないパスやZIP爆弾は弾きます。ソースは非公開リポジトリにだけ保存され、公開はされません。
 - 承認と公開は articles-drafts 側（GitHub Actions）が担当します。このアプリが止まっていてもサイトは表示され、GitHub 上での手作業の投稿もできます。
 
 ## 構成
@@ -30,6 +31,7 @@
 | `app/discord.py` | Discord ログインとロール確認 |
 | `app/github.py` | GitHub App としてブランチ・PRを作成 |
 | `app/validation.py` | 投稿内容のチェック |
+| `app/sources.py` | TeXソースの受け付け（ZIP展開・不要ファイル除去・安全チェック） |
 | `app/config.py` | `.env` からの設定読み込み |
 | `app/templates/`, `app/static/` | 画面のHTML・CSS |
 

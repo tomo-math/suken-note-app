@@ -5,6 +5,7 @@
 <p>「{{ info.title }}」を受け付けました。チェック係が確認し、承認されると数研ノートに掲載されます。</p>
 <table>
   <tr><th>記事ID</th><td><code>{{ info.id }}</code></td></tr>
+  <tr><th>TeXソース</th><td>{% if info.source_count %}{{ info.source_count }}ファイルを保存{% else %}なし{% endif %}</td></tr>
 </table>
 <p class="hint">修正版を出したいときや問い合わせのときは、この記事IDを伝えてください。</p>
 <p><a href="/">続けて投稿する</a></p>

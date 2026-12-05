@@ -15,11 +15,20 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
-from . import discord, validation
+from . import discord, sources, validation
 from .config import Settings, load_settings
 from .github import GitHubApp, GitHubError
 
 BASE = Path(__file__).parent
+
+
+def source_summary(files: dict) -> str:
+    if not files:
+        return "（なし）"
+    names = sorted(files)
+    shown = "、".join(f"`{n}`" for n in names[:20])
+    more = f" ほか{len(names) - 20}件" if len(names) > 20 else ""
+    return f"{len(names)}ファイル（{shown}{more}）"
 templates = Jinja2Templates(directory=BASE / "templates")
 
 
@@ -97,11 +106,16 @@ def create_app(settings: Settings, gh: GitHubApp | None = None) -> Starlette:
         if not user:
             return RedirectResponse("/", status_code=303)
 
-        limit = (settings.max_pdf_mb + 1) * 1024 * 1024
+        # 送信全体の大きさ（PDF + ソース + 余裕）を先に確認する
+        total_limit = (settings.max_pdf_mb + sources.MAX_TOTAL_MB + 5) * 1024 * 1024
+        if int(request.headers.get("content-length") or 0) > total_limit:
+            return await show_form(request, 413, ["送信するファイルの合計が大きすぎます。"])
+
+        part_limit = (max(settings.max_pdf_mb, sources.MAX_FILE_MB, sources.MAX_TOTAL_MB) + 1) * 1024 * 1024
         try:
-            form = await request.form(max_files=1, max_fields=20, max_part_size=limit)
+            form = await request.form(max_files=sources.MAX_FILES + 50, max_fields=50, max_part_size=part_limit)
         except Exception:
-            return await show_form(request, 400, ["送信に失敗しました。ファイルが大きすぎる可能性があります。"])
+            return await show_form(request, 400, ["送信に失敗しました。ファイルが大きすぎるか、数が多すぎる可能性があります。"])
 
         if not secrets.compare_digest(str(form.get("csrf", "")), request.session.get("csrf", "")):
             return await show_form(request, 400, ["ページの有効期限が切れました。もう一度送信してください。"])
@@ -122,8 +136,20 @@ def create_app(settings: Settings, gh: GitHubApp | None = None) -> Starlette:
 
         sub = validation.validate(values["title"], values["author"], values["summary"],
                                   values["tags"], pdf, allowed, settings.max_pdf_mb)
-        if sub.errors:
-            return await show_form(request, 400, sub.errors, values)
+
+        # TeXソース（任意）: ZIP・複数ファイル・フォルダのどれでもよい
+        uploads = []
+        for f in form.getlist("source"):
+            if hasattr(f, "read") and f.filename:
+                uploads.append((f.filename, await f.read()))
+        src = sources.process(uploads)
+
+        errors = sub.errors + src.errors
+        if errors:
+            return await show_form(request, 400, errors, values)
+
+        files = {"article.pdf": sub.pdf, "meta.json": validation.meta_json(sub).encode("utf-8")}
+        files.update({f"source/{path}": data for path, data in src.files.items()})
 
         article_id = validation.new_article_id()
         body = "\n".join([
@@ -131,20 +157,19 @@ def create_app(settings: Settings, gh: GitHubApp | None = None) -> Starlette:
             f"**著者**: {sub.author}",
             f"**タグ**: {'、'.join(sub.tags) or '（なし）'}",
             f"**紹介文**: {sub.summary or '（なし）'}",
+            f"**TeXソース**: {source_summary(src.files)}",
             "",
             f"投稿者（Discord）: {user['display_name']}（@{user['username']}, ID {user['id']}）",
             "",
             "投稿アプリから自動で作成されました。内容を確認し、問題なければマージしてください。",
         ])
         try:
-            await run_in_threadpool(
-                gh.create_submission, article_id, validation.meta_json(sub), sub.pdf,
-                f"投稿: {sub.title}", body)
+            await run_in_threadpool(gh.create_submission, article_id, files, f"投稿: {sub.title}", body)
         except GitHubError as e:
             return render(request, "error.html", 502, message=str(e))
 
         request.session["csrf"] = secrets.token_urlsafe(32)  # 二重送信防止
-        request.session["done"] = {"id": article_id, "title": sub.title}
+        request.session["done"] = {"id": article_id, "title": sub.title, "source_count": len(src.files)}
         return RedirectResponse("/done", status_code=303)
 
     async def done(request: Request):
