@@ -40,10 +40,11 @@ tailscale funnel status
 ```bash
 sudo adduser --system --group --home /opt/suken-note-app sukennote
 sudo -u sukennote git clone https://github.com/<GitHubユーザー名>/suken-note-app.git /opt/suken-note-app/src
-cd /opt/suken-note-app/src
-sudo -u sukennote python3 -m venv .venv
-sudo -u sukennote .venv/bin/pip install -r requirements.txt
+sudo -u sukennote python3 -m venv /opt/suken-note-app/src/.venv
+sudo -u sukennote /opt/suken-note-app/src/.venv/bin/pip install -r /opt/suken-note-app/src/requirements.txt
 ```
+
+`/opt/suken-note-app` は `sukennote` ユーザー専用のフォルダなので、自分のユーザーでは `cd` や `ls` ができません（`Permission denied` になるのは正常です）。中身を見るときは `sudo ls /opt/suken-note-app/src` のように `sudo` を付けてください。
 
 ## 4. 設定ファイルと鍵を置く
 
@@ -118,9 +119,8 @@ sudo ufw status
 GitHub にコードを push したあと、サーバーで次を実行します。
 
 ```bash
-cd /opt/suken-note-app/src
-sudo -u sukennote git pull
-sudo -u sukennote .venv/bin/pip install -r requirements.txt
+sudo -u sukennote git -C /opt/suken-note-app/src pull
+sudo -u sukennote /opt/suken-note-app/src/.venv/bin/pip install -r /opt/suken-note-app/src/requirements.txt
 sudo systemctl restart suken-note-app
 ```
 
