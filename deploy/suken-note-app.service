@@ -1,0 +1,23 @@
+[Unit]
+Description=数研ノート 投稿アプリ
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sukennote
+Group=sukennote
+WorkingDirectory=/opt/suken-note-app/src
+ExecStart=/opt/suken-note-app/src/.venv/bin/uvicorn app.main:build --factory --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+# 権限を最小限にする
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/suken-note-app
+
+[Install]
+WantedBy=multi-user.target

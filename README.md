@@ -55,3 +55,7 @@ uvicorn app.main:build --factory --port 8000
 ## 設定（.env）
 
 `.env.example` を参照してください。`.env` と `secrets/` は秘密の値を含むため、Git の管理対象外にしています。
+
+## 本番環境
+
+Ubuntu Server + Tailscale Funnel での公開手順は [DEPLOY.md](DEPLOY.md) を参照してください。
