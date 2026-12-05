@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}数研ノート 投稿{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/">
+      <span class="logo-sub">東京理科大学 神楽坂 数学研究部</span>
+      <span class="logo-main">数研ノート 投稿</span>
+    </a>
+    {% if user %}
+    <form class="account" method="post" action="/logout">
+      <span>{{ user.display_name }}</span>
+      <button type="submit">ログアウト</button>
+    </form>
+    {% endif %}
+  </header>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <a href="https://tus1mathclub.github.io/tus1mathclub/articles.html">数研ノート（公開ページ）</a>
+  </footer>
+</body>
+</html>

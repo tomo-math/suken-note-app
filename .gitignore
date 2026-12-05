@@ -1,0 +1,10 @@
+# 秘密の値
+.env
+secrets/
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

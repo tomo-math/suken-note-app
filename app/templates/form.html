@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>記事を投稿する</h1>
+<p>投稿された記事はチェック係が確認し、承認されると<a href="https://tus1mathclub.github.io/tus1mathclub/articles.html">数研ノート</a>に掲載されます。</p>
+
+{% if errors %}
+<ul class="errors">
+  {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<form method="post" action="/submit" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+
+  <label for="title">タイトル <span class="required">必須</span></label>
+  <input type="text" id="title" name="title" maxlength="100" required value="{{ values.title or '' }}">
+
+  <label for="author">著者名 <span class="required">必須</span></label>
+  <input type="text" id="author" name="author" maxlength="50" required value="{{ values.author or '' }}">
+  <p class="hint">公開ページに表示されます。ペンネームでも構いません。</p>
+
+  <label for="summary">紹介文</label>
+  <textarea id="summary" name="summary" maxlength="300" rows="3">{{ values.summary or '' }}</textarea>
+  <p class="hint">記事一覧に表示される1〜2文の紹介です（300文字以内）。</p>
+
+  <fieldset>
+    <legend>タグ</legend>
+    {% for t in tags %}
+    <label class="check"><input type="checkbox" name="tags" value="{{ t }}" {% if t in values.tags %}checked{% endif %}> {{ t }}</label>
+    {% endfor %}
+  </fieldset>
+
+  <label for="pdf">PDFファイル <span class="required">必須</span></label>
+  <input type="file" id="pdf" name="pdf" accept="application/pdf,.pdf" required>
+  <p class="hint">{{ max_pdf_mb }}MBまで。</p>
+
+  <button type="submit" class="button">投稿する</button>
+</form>
+
+<script>
+  // 送信ボタンの連打を防ぐ
+  document.querySelector("form[action='/submit']").addEventListener("submit", function (e) {
+    var b = e.target.querySelector("button[type=submit]");
+    b.disabled = true;
+    b.textContent = "送信中…";
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>ログイン</h1>
+{% if message %}<p class="notice">{{ message }}</p>{% endif %}
+<p>数研ノートに記事を投稿するには、Discordでログインしてください。数研のDiscordサーバーで、投稿が許可されたロール（部員など）を持っている人が投稿できます。</p>
+<p><a class="button" href="/auth/login">Discordでログイン</a></p>
+{% endblock %}
